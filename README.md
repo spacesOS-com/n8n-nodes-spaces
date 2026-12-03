@@ -6,7 +6,7 @@ n8n nodes for [Spaces](https://www.spacesos.com). Your workflows and AI agents c
 
 ## Installation
 
-In n8n, go to **Settings**, **Community nodes**, **Install**, and enter `n8n-nodes-spaces`. See the [n8n guide to community nodes](https://docs.n8n.io/integrations/community-nodes/installation/).
+In n8n, go to **Settings**, **Community nodes**, **Install**, and enter `n8n-nodes-spaces`. See the [n8n guide to community nodes](https://docs.n8n.io/integrations/community-nodes/installation-and-management).
 
 ## Nodes
 
@@ -47,7 +47,7 @@ Tested with n8n 2.50. The nodes have no runtime dependencies.
 
 - [Spaces guide for agents](https://www.spacesos.com/llms.txt)
 - [REST API (OpenAPI)](https://www.spacesos.com/openapi.json)
-- [n8n community nodes](https://docs.n8n.io/integrations/#community-nodes)
+- [n8n community nodes](https://docs.n8n.io/integrations)
 
 ## License
 
