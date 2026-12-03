@@ -33,7 +33,7 @@ export class SpacesTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Spaces Trigger',
 		name: 'spacesTrigger',
-		icon: 'file:spaces.svg',
+		icon: { light: 'file:spaces.svg', dark: 'file:spaces.dark.svg' },
 		group: ['trigger'],
 		version: 1,
 		subtitle: '={{$parameter["events"].join(", ")}}',
@@ -90,8 +90,9 @@ export class SpacesTrigger implements INodeType {
 					const hooks = (body.webhooks as IDataObject[]) ?? [];
 					const url = this.getNodeWebhookUrl('default');
 					if (hooks.some((h) => h.id === data.webhookId && h.url === url)) return true;
-				} catch {
-					// fall through and create a new one
+				} catch (error) {
+					// The list could not be read: register a new webhook rather than risk having none.
+					this.logger.warn(`Spaces Trigger: could not list webhooks, registering a new one (${(error as Error).message})`);
 				}
 				delete data.webhookId;
 				delete data.secret;
@@ -123,8 +124,9 @@ export class SpacesTrigger implements INodeType {
 				if (data.webhookId) {
 					try {
 						await spacesRequest.call(this, 'DELETE', `/events/webhooks/${enc(data.webhookId as string)}`);
-					} catch {
-						// already gone
+					} catch (error) {
+						// Usually the webhook is already gone. Spaces also turns a webhook off after 50 failed deliveries.
+						this.logger.warn(`Spaces Trigger: could not remove webhook ${data.webhookId as string} (${(error as Error).message})`);
 					}
 				}
 				delete data.webhookId;

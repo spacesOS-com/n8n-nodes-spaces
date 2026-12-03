@@ -99,6 +99,7 @@ function hookCtx(staticData, params, responses, calls, url = 'https://n8n.exampl
     getNodeParameter: (n, d) => (n in params ? params[n] : d),
     getCredentials: async () => ({ apiKey: 'spc_test' }),
     getNode: () => ({ name: 'Spaces Trigger' }),
+    logger: { warn() {} },
     helpers: { httpRequestWithAuthentication: async (cred, req) => { calls.push(req); return responses.shift(); } },
   };
 }

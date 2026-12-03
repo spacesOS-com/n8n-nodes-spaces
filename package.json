@@ -1,29 +1,57 @@
 {
   "name": "n8n-nodes-spaces",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "n8n nodes for Spaces: read and answer Instagram, WhatsApp, LinkedIn, Facebook Messenger and Telegram messages from your workflows and AI agents.",
-  "keywords": ["n8n-community-node-package", "instagram", "whatsapp", "linkedin", "messenger", "telegram", "ai-agent", "mcp", "spaces"],
+  "keywords": [
+    "n8n-community-node-package",
+    "instagram",
+    "whatsapp",
+    "linkedin",
+    "messenger",
+    "telegram",
+    "ai-agent",
+    "mcp",
+    "spaces"
+  ],
   "license": "MIT",
   "homepage": "https://www.spacesos.com",
-  "author": { "name": "Spacesos Inc.", "email": "barot@spacesos.com" },
-  "repository": { "type": "git", "url": "git+https://github.com/spacesOS-com/n8n-nodes-spaces.git" },
-  "engines": { "node": ">=20.15" },
+  "author": {
+    "name": "Spacesos Inc.",
+    "email": "barot@spacesos.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/spacesOS-com/n8n-nodes-spaces.git"
+  },
+  "engines": {
+    "node": ">=20.15"
+  },
   "main": "index.js",
   "scripts": {
     "build": "rimraf dist && tsc && node scripts/copy-assets.mjs",
     "dev": "tsc --watch",
-    "test": "npm run build && node --test test/",
-    "prepublishOnly": "npm test"
+    "test": "npm run build && node --test \"test/**/*.test.js\"",
+    "prepublishOnly": "npm test",
+    "lint": "n8n-node lint"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "n8n": {
     "n8nNodesApiVersion": 1,
     "strict": true,
-    "credentials": ["dist/credentials/SpacesApi.credentials.js"],
-    "nodes": ["dist/nodes/Spaces/Spaces.node.js", "dist/nodes/SpacesTrigger/SpacesTrigger.node.js"]
+    "credentials": [
+      "dist/credentials/SpacesApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/Spaces/Spaces.node.js",
+      "dist/nodes/SpacesTrigger/SpacesTrigger.node.js"
+    ]
   },
   "devDependencies": {
+    "@n8n/node-cli": "^1.4.2",
     "@types/node": "^22.10.0",
+    "eslint": "^9.29.0",
     "n8n-workflow": "^1.120.0",
     "rimraf": "^6.0.1",
     "typescript": "^5.8.0"

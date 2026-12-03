@@ -1,6 +1,8 @@
 import {
+	NodeApiError,
 	NodeConnectionTypes,
 	NodeOperationError,
+	type JsonObject,
 	type IDataObject,
 	type IExecuteFunctions,
 	type INodeExecutionData,
@@ -45,7 +47,7 @@ export class Spaces implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Spaces',
 		name: 'spaces',
-		icon: 'file:spaces.svg',
+		icon: { light: 'file:spaces.svg', dark: 'file:spaces.dark.svg' },
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
@@ -317,7 +319,7 @@ export class Spaces implements INodeType {
 					out.push({ json: { error: (error as Error).message }, pairedItem: { item: i } });
 					continue;
 				}
-				throw error;
+				throw new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i });
 			}
 		}
 		return [out];

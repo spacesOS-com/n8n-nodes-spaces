@@ -52,3 +52,7 @@ Tested with n8n 2.50. The nodes have no runtime dependencies.
 ## License
 
 MIT
+
+## Releasing
+
+Raise `version` in `package.json` and add a line to `CHANGELOG.md`. Then publish a GitHub release tagged `v<version>`. The **Publish to npm** workflow lints, tests and publishes the package with npm provenance. No npm token is stored in the repository.

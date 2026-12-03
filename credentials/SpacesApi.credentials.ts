@@ -5,7 +5,7 @@ export class SpacesApi implements ICredentialType {
 
 	displayName = 'Spaces API';
 
-	icon = 'file:spaces.svg' as const;
+	icon = { light: 'file:spaces.svg', dark: 'file:spaces.dark.svg' } as const;
 
 	documentationUrl = 'https://www.spacesos.com/docs/agents';
 
