@@ -1,0 +1,10 @@
+{
+  "node": "n8n-nodes-spaces.spacesTrigger",
+  "nodeVersion": "1.0",
+  "codexVersion": "1.0",
+  "categories": ["Communication"],
+  "resources": {
+    "credentialDocumentation": [{ "url": "https://www.spacesos.com/docs/agents" }],
+    "primaryDocumentation": [{ "url": "https://github.com/spacesOS-com/n8n-nodes-spaces" }]
+  }
+}
