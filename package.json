@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-spaces",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "n8n nodes for Spaces: read and answer Instagram, WhatsApp, LinkedIn, Facebook Messenger and Telegram messages from your workflows and AI agents.",
   "keywords": [
     "n8n-community-node-package",

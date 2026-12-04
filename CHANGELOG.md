@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Chat: Get Many and Message: Get Many now return the chats and messages. Before, they returned an empty list.
+
 ## 0.1.1
 
 - Published from GitHub Actions with npm provenance.

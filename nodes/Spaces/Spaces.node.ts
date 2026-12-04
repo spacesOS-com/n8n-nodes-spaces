@@ -31,6 +31,9 @@ const EVENT_TYPES = [
 	'post.deleted',
 ];
 
+/** The API answers lists as `chats` or `messages`; `items` is accepted too. */
+const listOf = (body: IDataObject, key: string) => ((body[key] ?? body.items ?? []) as IDataObject[]);
+
 const accountField = (show: Record<string, string[]>) => ({
 	displayName: 'Account Name or ID',
 	name: 'accountId',
@@ -290,7 +293,7 @@ export class Spaces implements INodeType {
 							tag: f.tag as string,
 						},
 					});
-					push((body.items as IDataObject[]) ?? []);
+					push(listOf(body, 'chats'));
 				} else if (resource === 'chat' && operation === 'start') {
 					const toType = this.getNodeParameter('toType', i) as string;
 					const { statusCode, body } = await spacesRequest.call(this, 'POST', `/messaging/accounts/${accountId}/chats`, {
@@ -303,7 +306,7 @@ export class Spaces implements INodeType {
 					const path = `/messaging/accounts/${accountId}/chats/${chatId}/messages`;
 					if (operation === 'getAll') {
 						const { body } = await spacesRequest.call(this, 'GET', path, { qs: { limit: this.getNodeParameter('limit', i) } });
-						push((body.items as IDataObject[]) ?? []);
+						push(listOf(body, 'messages'));
 					} else {
 						const { statusCode, body } = await spacesRequest.call(this, 'POST', path, {
 							body: { text: this.getNodeParameter('text', i) as string },

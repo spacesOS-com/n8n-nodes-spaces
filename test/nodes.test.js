@@ -74,9 +74,15 @@ test('chat start sends to.phone', async () => {
 test('chats and accounts and events list into items', async () => {
   let calls = [];
   let [out] = await new Spaces().execute.call(execCtx({ resource: 'chat', operation: 'getAll', accountId: 'a', limit: 10, filters: { unread: true } },
-    [{ statusCode: 200, body: { items: [{ id: 'c1' }, { id: 'c2' }], next_cursor: null } }], calls));
+    [{ statusCode: 200, body: { chats: [{ id: 'c1' }, { id: 'c2' }], next_cursor: null } }], calls));
   assert.deepEqual(calls[0].req.qs, { limit: 10, unread: 'true' });
   assert.equal(out.length, 2);
+
+  calls = [];
+  [out] = await new Spaces().execute.call(execCtx({ resource: 'message', operation: 'getAll', accountId: 'a', chatId: 'c1', limit: 2 },
+    [{ statusCode: 200, body: { messages: [{ id: 'm1' }, { id: 'm2' }], next_cursor: 'p:x' } }], calls));
+  assert.equal(out.length, 2);
+  assert.equal(out[1].json.id, 'm2');
 
   calls = [];
   [out] = await new Spaces().execute.call(execCtx({ resource: 'account', operation: 'getAll', limit: 5 },
