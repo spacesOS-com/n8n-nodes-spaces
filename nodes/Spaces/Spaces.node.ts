@@ -34,6 +34,31 @@ const EVENT_TYPES = [
 /** The API answers lists as `chats` or `messages`; `items` is accepted too. */
 const listOf = (body: IDataObject, key: string) => ((body[key] ?? body.items ?? []) as IDataObject[]);
 
+/** The channels an account can be filtered by. */
+const CHANNELS = [
+	{ name: 'All', value: '' },
+	{ name: 'Facebook Messenger', value: 'messenger' },
+	{ name: 'Instagram', value: 'instagram' },
+	{ name: 'LinkedIn', value: 'linkedin' },
+	{ name: 'Telegram', value: 'telegram' },
+	{ name: 'WhatsApp', value: 'whatsapp' },
+];
+
+const AFTER_DESCRIPTION =
+	'The next_cursor of the last call, or "now" to skip the backlog. Empty continues from where this key got to.';
+const WAIT_DESCRIPTION = 'Wait up to this long for the first event when none is waiting';
+
+/**
+ * An optional field. Version 2 keeps it in the Options collection, version 1 at the top level.
+ * n8n drops parameters a node version does not show, so each read sees one of the two; the
+ * fallbacks are never undefined, so neither read throws.
+ */
+export function optional<T>(ctx: IExecuteFunctions, name: string, i: number, fallback: T): T {
+	const options = (ctx.getNodeParameter('options', i, {}) ?? {}) as IDataObject;
+	if (options[name] !== undefined) return options[name] as T;
+	return ctx.getNodeParameter(name, i, fallback) as T;
+}
+
 const accountField = (show: Record<string, string[]>) => ({
 	displayName: 'Account Name or ID',
 	name: 'accountId',
@@ -52,7 +77,8 @@ export class Spaces implements INodeType {
 		name: 'spaces',
 		icon: { light: 'file:spaces.svg', dark: 'file:spaces.dark.svg' },
 		group: ['transform'],
-		version: 1,
+		version: [1, 2],
+		defaultVersion: 2,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description: 'Read and answer Instagram, WhatsApp, LinkedIn, Messenger and Telegram messages',
 		defaults: { name: 'Spaces' },
@@ -125,15 +151,17 @@ export class Spaces implements INodeType {
 				name: 'channel',
 				type: 'options',
 				default: '',
-				displayOptions: { show: { resource: ['account'] } },
-				options: [
-					{ name: 'All', value: '' },
-					{ name: 'Facebook Messenger', value: 'messenger' },
-					{ name: 'Instagram', value: 'instagram' },
-					{ name: 'LinkedIn', value: 'linkedin' },
-					{ name: 'Telegram', value: 'telegram' },
-					{ name: 'WhatsApp', value: 'whatsapp' },
-				],
+				displayOptions: { show: { resource: ['account'], '@version': [1] } },
+				options: CHANNELS,
+			},
+			{
+				displayName: 'Options',
+				name: 'options',
+				type: 'collection',
+				placeholder: 'Add Option',
+				default: {},
+				displayOptions: { show: { resource: ['account'], '@version': [2] } },
+				options: [{ displayName: 'Channel', name: 'channel', type: 'options', default: '', options: CHANNELS }],
 			},
 
 			// Chat and message
@@ -208,9 +236,8 @@ export class Spaces implements INodeType {
 				name: 'after',
 				type: 'string',
 				default: '',
-				description:
-					'The next_cursor of the last call, or "now" to skip the backlog. Empty continues from where this key got to.',
-				displayOptions: { show: { resource: ['event'] } },
+				description: AFTER_DESCRIPTION,
+				displayOptions: { show: { resource: ['event'], '@version': [1] } },
 			},
 			{
 				displayName: 'Event Types',
@@ -218,7 +245,7 @@ export class Spaces implements INodeType {
 				type: 'multiOptions',
 				default: ['message.received'],
 				options: EVENT_TYPES.map((t) => ({ name: t, value: t })),
-				displayOptions: { show: { resource: ['event'] } },
+				displayOptions: { show: { resource: ['event'], '@version': [1] } },
 			},
 			{
 				displayName: 'Wait (Seconds)',
@@ -226,8 +253,34 @@ export class Spaces implements INodeType {
 				type: 'number',
 				typeOptions: { minValue: 0, maxValue: 50 },
 				default: 0,
-				description: 'Wait up to this long for the first event when none is waiting',
-				displayOptions: { show: { resource: ['event'] } },
+				description: WAIT_DESCRIPTION,
+				displayOptions: { show: { resource: ['event'], '@version': [1] } },
+			},
+			{
+				displayName: 'Options',
+				name: 'options',
+				type: 'collection',
+				placeholder: 'Add Option',
+				default: {},
+				displayOptions: { show: { resource: ['event'], '@version': [2] } },
+				options: [
+					{ displayName: 'After', name: 'after', type: 'string', default: '', description: AFTER_DESCRIPTION },
+					{
+						displayName: 'Event Types',
+						name: 'types',
+						type: 'multiOptions',
+						default: ['message.received'],
+						options: EVENT_TYPES.map((t) => ({ name: t, value: t })),
+					},
+					{
+						displayName: 'Wait (Seconds)',
+						name: 'wait',
+						type: 'number',
+						typeOptions: { minValue: 0, maxValue: 50 },
+						default: 0,
+						description: WAIT_DESCRIPTION,
+					},
+				],
 			},
 
 			// Shared limit
@@ -258,19 +311,19 @@ export class Spaces implements INodeType {
 
 				if (resource === 'account') {
 					const { body } = await spacesRequest.call(this, 'GET', '/messaging/accounts', {
-						qs: { channel: this.getNodeParameter('channel', i, '') as string, limit: this.getNodeParameter('limit', i) },
+						qs: { channel: optional(this, 'channel', i, ''), limit: this.getNodeParameter('limit', i) },
 					});
 					push((body.accounts as IDataObject[]) ?? []);
 					continue;
 				}
 
 				if (resource === 'event') {
-					const types = this.getNodeParameter('types', i, []) as string[];
+					const types = optional<string[]>(this, 'types', i, ['message.received']);
 					const { body } = await spacesRequest.call(this, 'GET', '/events', {
 						qs: {
-							after: this.getNodeParameter('after', i, '') as string,
+							after: optional(this, 'after', i, ''),
 							types: types.join(','),
-							wait: this.getNodeParameter('wait', i, 0),
+							wait: optional(this, 'wait', i, 0),
 							limit: this.getNodeParameter('limit', i),
 						},
 					});
