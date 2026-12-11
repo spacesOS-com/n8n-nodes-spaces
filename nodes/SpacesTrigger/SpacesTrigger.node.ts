@@ -29,13 +29,29 @@ const EVENTS = [
 /** How many event ids to remember, to skip a delivery that is retried. */
 const SEEN_MAX = 200;
 
+const INCLUDE_OWN_DESCRIPTION = 'Whether to also start on messages the account itself sent (for example your own replies)';
+
+type ParameterReader = { getNodeParameter(name: string, fallback?: unknown): unknown };
+
+/**
+ * An optional field. Version 2 keeps it in the Options collection, version 1 at the top level.
+ * n8n drops parameters a node version does not show, so each read sees one of the two; the
+ * fallbacks are never undefined, so neither read throws.
+ */
+export function optional<T>(ctx: ParameterReader, name: string, fallback: T): T {
+	const options = (ctx.getNodeParameter('options', {}) ?? {}) as IDataObject;
+	if (options[name] !== undefined) return options[name] as T;
+	return ctx.getNodeParameter(name, fallback) as T;
+}
+
 export class SpacesTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Spaces Trigger',
 		name: 'spacesTrigger',
 		icon: { light: 'file:spaces.svg', dark: 'file:spaces.dark.svg' },
 		group: ['trigger'],
-		version: 1,
+		version: [1, 2],
+		defaultVersion: 2,
 		subtitle: '={{$parameter["events"].join(", ")}}',
 		description: 'Starts the workflow when a message, comment or account event arrives in Spaces',
 		defaults: { name: 'Spaces Trigger' },
@@ -67,13 +83,41 @@ export class SpacesTrigger implements INodeType {
 				default: '',
 				description:
 					'Only this account\'s events. Leave empty for every account the key can read. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+				displayOptions: { show: { '@version': [1] } },
 			},
 			{
 				displayName: 'Include My Own Messages',
 				name: 'includeOwn',
 				type: 'boolean',
 				default: false,
-				description: 'Whether to also start on messages the account itself sent (for example your own replies)',
+				description: INCLUDE_OWN_DESCRIPTION,
+				displayOptions: { show: { '@version': [1] } },
+			},
+			{
+				displayName: 'Options',
+				name: 'options',
+				type: 'collection',
+				placeholder: 'Add Option',
+				default: {},
+				displayOptions: { show: { '@version': [2] } },
+				options: [
+					{
+						displayName: 'Account Name or ID',
+						name: 'accountId',
+						type: 'options',
+						typeOptions: { loadOptionsMethod: 'getAccounts' },
+						default: '',
+						description:
+							'Only this account\'s events. Leave empty for every account the key can read. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+					},
+					{
+						displayName: 'Include My Own Messages',
+						name: 'includeOwn',
+						type: 'boolean',
+						default: false,
+						description: INCLUDE_OWN_DESCRIPTION,
+					},
+				],
 			},
 		],
 	};
@@ -107,7 +151,7 @@ export class SpacesTrigger implements INodeType {
 						'Spaces sends events only to a public https address, and this n8n webhook URL is not one. Set WEBHOOK_URL for n8n, or use the Spaces node with Event: Get Many on a schedule.',
 					);
 				}
-				const accountId = this.getNodeParameter('accountId', '') as string;
+				const accountId = optional(this, 'accountId', '');
 				const { body } = await spacesRequest.call(this, 'POST', '/events/webhooks', {
 					body: { url, events: this.getNodeParameter('events') as string[], ...(accountId ? { account_id: accountId } : {}) },
 				});
@@ -156,7 +200,7 @@ export class SpacesTrigger implements INodeType {
 		if (id) data.seen = [...seen, id].slice(-SEEN_MAX);
 
 		const message = (event.data as IDataObject | undefined)?.message as IDataObject | undefined;
-		if (event.type === 'message.received' && message?.is_sender && !this.getNodeParameter('includeOwn', false)) {
+		if (event.type === 'message.received' && message?.is_sender && !optional(this, 'includeOwn', false)) {
 			return { workflowData: [] };
 		}
 		return { workflowData: [this.helpers.returnJsonArray([event])] };

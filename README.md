@@ -1,6 +1,6 @@
 # n8n-nodes-spaces
 
-n8n nodes for [Spaces](https://www.spacesos.com). Your workflows and AI agents can read and answer Instagram, WhatsApp, LinkedIn, Facebook Messenger and Telegram messages from the accounts the business already uses. Spaces keeps every account inside its platform's limits.
+n8n nodes for [Spaces](https://www.spacesos.com). Your workflows and AI agents can read and answer Instagram, WhatsApp, LinkedIn, Facebook Messenger and Telegram messages from the accounts the business already uses. Spaces paces every action inside each platform's limits and warms new accounts up, which lowers the risk of a restriction; it cannot guarantee a platform will never restrict an account. Limits: https://www.spacesos.com/limits
 
 [Installation](#installation) · [Nodes](#nodes) · [Credentials](#credentials) · [Example](#example) · [Compatibility](#compatibility)
 
@@ -21,11 +21,13 @@ In n8n, go to **Settings**, **Community nodes**, **Install**, and enter `n8n-nod
 
 Replies and new chats are sent at most once, even when n8n retries. When the owner has turned on approvals, the result has `held_for_approval: true` and the message waits in the Spaces inbox.
 
+Optional fields sit under **Options**: Channel for Account, and After, Event Types and Wait for Event. Workflows built with version 1 of the node keep their settings where they were.
+
 The node also works as a tool for the n8n AI Agent. For the full set of Spaces tools in an agent, add the **MCP Client Tool** node with `https://api.spacesos.com/mcp` and Bearer auth.
 
 ### Spaces Trigger
 
-The trigger starts a workflow when a message, comment, LinkedIn invitation, missed WhatsApp call or account status change arrives. When the workflow is activated, it registers its own webhook with Spaces, and it removes the webhook again when the workflow is deactivated. Every delivery has its signature checked, and a repeated delivery of the same event starts the workflow only once. Messages the account sent itself are skipped unless you turn on **Include My Own Messages**.
+The trigger starts a workflow when a message, comment, LinkedIn invitation, missed WhatsApp call or account status change arrives. When the workflow is activated, it registers its own webhook with Spaces, and it removes the webhook again when the workflow is deactivated. Every delivery has its signature checked, and a repeated delivery of the same event starts the workflow only once. Messages the account sent itself are skipped unless you turn on **Include My Own Messages** under **Options**.
 
 Spaces sends events only to a public https address. On a self-hosted n8n without one, run the Spaces node with **Event: Get Many** on a schedule instead.
 

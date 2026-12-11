@@ -157,3 +157,118 @@ test('trigger accepts signed events, skips repeats, own messages and bad signatu
   r = await t.webhook.call(bad.ctx);
   assert.equal(r.noWebhookResponse, true); assert.equal(bad.res.code, 401);
 });
+
+// Options collection (version 2) and back-compat (version 1), checked against n8n's own parameter
+// resolution: n8n rebuilds node.parameters from the description for the node's version, and
+// getNodeParameter throws when the value and the fallback are both undefined.
+const { NodeHelpers } = require('n8n-workflow');
+
+function resolved(nodeType, typeVersion, saved) {
+  const node = { name: 'n', type: 'x', typeVersion, parameters: saved };
+  return NodeHelpers.getNodeParameters(nodeType.description.properties, saved, true, false, node, nodeType.description);
+}
+
+function n8nGet(params, name, fallback) {
+  const value = name.split('.').reduce((o, k) => (o == null ? undefined : o[k]), params);
+  const out = value === undefined ? fallback : value;
+  if (out === undefined) throw new Error(`Could not get parameter "${name}"`);
+  return out;
+}
+
+function versionedCtx(typeVersion, saved, responses, calls) {
+  const params = resolved(new Spaces(), typeVersion, saved);
+  const ctx = execCtx({}, responses, calls);
+  ctx.getNodeParameter = (n, _i, d) => n8nGet(params, n, d);
+  ctx.getNode = () => ({ name: 'Spaces', typeVersion });
+  return ctx;
+}
+
+test('new nodes default to version 2', () => {
+  assert.equal(new Spaces().description.defaultVersion, 2);
+  assert.equal(new SpacesTrigger().description.defaultVersion, 2);
+});
+
+test('version 1 workflows keep their top-level channel and event fields', async () => {
+  let calls = [];
+  await new Spaces().execute.call(versionedCtx(1, { resource: 'account', operation: 'getAll', channel: 'whatsapp' },
+    [{ statusCode: 200, body: { accounts: [] } }], calls));
+  assert.equal(calls[0].req.qs.channel, 'whatsapp');
+
+  calls = [];
+  await new Spaces().execute.call(versionedCtx(1, { resource: 'event', operation: 'getAll', after: 'cur1', types: ['comment.received'], wait: 5 },
+    [{ statusCode: 200, body: { events: [], next_cursor: 'c' } }], calls));
+  assert.deepEqual(calls[0].req.qs, { after: 'cur1', types: 'comment.received', wait: 5, limit: 50 });
+
+  calls = [];
+  await new Spaces().execute.call(versionedCtx(1, { resource: 'event', operation: 'getAll' },
+    [{ statusCode: 200, body: { events: [], next_cursor: 'c' } }], calls));
+  assert.deepEqual(calls[0].req.qs, { types: 'message.received', wait: 0, limit: 50 });
+});
+
+test('version 2 reads the Options collection, with the same defaults', async () => {
+  let calls = [];
+  await new Spaces().execute.call(versionedCtx(2, { resource: 'account', operation: 'getAll', options: { channel: 'linkedin' } },
+    [{ statusCode: 200, body: { accounts: [] } }], calls));
+  assert.equal(calls[0].req.qs.channel, 'linkedin');
+
+  calls = [];
+  await new Spaces().execute.call(versionedCtx(2, { resource: 'account', operation: 'getAll' },
+    [{ statusCode: 200, body: { accounts: [] } }], calls));
+  assert.equal(calls[0].req.qs.channel, undefined);
+
+  calls = [];
+  await new Spaces().execute.call(versionedCtx(2, { resource: 'event', operation: 'getAll', options: { after: 'now', types: ['message.read'], wait: 10 } },
+    [{ statusCode: 200, body: { events: [], next_cursor: 'c' } }], calls));
+  assert.deepEqual(calls[0].req.qs, { after: 'now', types: 'message.read', wait: 10, limit: 50 });
+
+  calls = [];
+  await new Spaces().execute.call(versionedCtx(2, { resource: 'event', operation: 'getAll' },
+    [{ statusCode: 200, body: { events: [], next_cursor: 'c' } }], calls));
+  assert.deepEqual(calls[0].req.qs, { types: 'message.received', wait: 0, limit: 50 });
+});
+
+test('version 2 hides the old top-level fields and version 1 hides Options', () => {
+  const v2 = resolved(new Spaces(), 2, { resource: 'event', operation: 'getAll', after: 'stale' });
+  assert.equal(v2.after, undefined);
+  assert.deepEqual(v2.options, {});
+  const v1 = resolved(new Spaces(), 1, { resource: 'event', operation: 'getAll', options: { after: 'x' } });
+  assert.equal(v1.options, undefined);
+  assert.equal(v1.after, '');
+});
+
+function triggerParams(typeVersion, saved) {
+  const params = resolved(new SpacesTrigger(), typeVersion, saved);
+  return (n, d) => n8nGet(params, n, d);
+}
+
+test('trigger: version 1 and version 2 both send the account filter', async () => {
+  for (const [v, saved] of [[1, { events: ['message.received'], accountId: 'acc1' }], [2, { events: ['message.received'], options: { accountId: 'acc1' } }]]) {
+    const hooks = new SpacesTrigger().webhookMethods.default;
+    const calls = [];
+    const ctx = hookCtx({}, {}, [{ statusCode: 201, body: { id: 'wh1', secret: 's' } }], calls);
+    ctx.getNodeParameter = triggerParams(v, saved);
+    await hooks.create.call(ctx);
+    assert.equal(calls[0].body.account_id, 'acc1', `version ${v}`);
+  }
+  const hooks = new SpacesTrigger().webhookMethods.default;
+  const calls = [];
+  const ctx = hookCtx({}, {}, [{ statusCode: 201, body: { id: 'wh1', secret: 's' } }], calls);
+  ctx.getNodeParameter = triggerParams(2, { events: ['message.received'] });
+  await hooks.create.call(ctx);
+  assert.equal(calls[0].body.account_id, undefined);
+});
+
+test('trigger: includeOwn works in version 1 and in Options in version 2', async () => {
+  const own = { id: 'evt9', type: 'message.received', data: { message: { is_sender: true } } };
+  for (const [v, saved, expected] of [
+    [1, { events: ['message.received'], includeOwn: true }, 1],
+    [2, { events: ['message.received'], options: { includeOwn: true } }, 1],
+    [2, { events: ['message.received'] }, 0],
+  ]) {
+    const sd = { secret: 'whsec_x', seen: [] };
+    const { ctx } = webhookCtx(sd, {}, own);
+    ctx.getNodeParameter = triggerParams(v, saved);
+    const r = await new SpacesTrigger().webhook.call(ctx);
+    assert.equal(r.workflowData.length ? r.workflowData[0].length : 0, expected, `version ${v}`);
+  }
+});
